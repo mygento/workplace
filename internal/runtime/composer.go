@@ -5,12 +5,12 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/mygento/workplace/internal/config"
 )
 
-// ComposerRunner represents a runtime capable of executing Composer.
 type ComposerRunner interface {
 	Composer(
 		ctx context.Context,
@@ -19,11 +19,6 @@ type ComposerRunner interface {
 	) error
 }
 
-// dockerPHPContainerName resolves the PHP container name.
-//
-// Priority:
-// 1. Explicit container_name from service configuration.
-// 2. Docker Compose default: <project-name>-php-1.
 func dockerPHPContainerName(cfg config.Config) (string, error) {
 	service, exists := cfg.Services["php"]
 	if !exists {
@@ -41,14 +36,27 @@ func dockerPHPContainerName(cfg config.Config) (string, error) {
 	return cfg.Name + "-php-1", nil
 }
 
+func dockerPHPWorkdir(cfg config.Config) (string, error) {
+	projectType := strings.TrimSpace(cfg.Type)
+	if projectType == "" {
+		return "", fmt.Errorf("project type is not configured")
+	}
+
+	return filepath.Join("/var/www", projectType), nil
+}
+
 // Composer executes Composer inside an existing PHP container.
-// It does not start or recreate containers.
 func (r *DockerRuntime) Composer(
 	ctx context.Context,
 	cfg config.Config,
 	args []string,
 ) error {
 	containerName, err := dockerPHPContainerName(cfg)
+	if err != nil {
+		return err
+	}
+
+	workdir, err := dockerPHPWorkdir(cfg)
 	if err != nil {
 		return err
 	}
@@ -60,6 +68,8 @@ func (r *DockerRuntime) Composer(
 	commandArgs := []string{
 		"exec",
 		"-i",
+		"-w",
+		workdir,
 		containerName,
 		"composer",
 	}
@@ -96,7 +106,6 @@ func (r *DockerRuntime) Composer(
 	return nil
 }
 
-// ExecuteComposer executes Composer using the selected runtime.
 func ExecuteComposer(
 	ctx context.Context,
 	runtime Runtime,

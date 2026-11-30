@@ -158,6 +158,9 @@ func mergeConfig(dst *Config, src Config, allowManaged bool) error {
 				)
 			}
 			service.ContainerName = src.Name + "-" + name
+			if src.Name == "" {
+				service.ContainerName = dst.Name + "-" + name
+			}
 		}
 
 		if override.Image != "" {

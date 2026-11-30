@@ -38,6 +38,11 @@ func TestRenderComposeFixtures(t *testing.T) {
 			dir:   "magento/local",
 			local: "config.local.yaml",
 		},
+		{
+			name:  "magento_local_extend",
+			dir:   "magento/redis-local",
+			local: "config.local.yaml",
+		},
 	}
 
 	for _, tt := range tests {

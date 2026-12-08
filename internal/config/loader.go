@@ -30,12 +30,13 @@ func (l *Loader) Load() (Config, error) {
 	}
 
 	projectPath := configPath(root)
-
 	projectConfig, err := readConfig(projectPath, false)
 	if err != nil {
 		return Config{}, err
 	}
+
 	projectConfig.ProjectDir = root
+
 	if projectConfig.Name == "" {
 		projectConfig.Name = filepath.Base(filepath.Clean(root))
 	}
@@ -111,6 +112,7 @@ func readConfig(path string, optional bool) (Config, error) {
 	}
 
 	var cfg Config
+
 	if err := yaml.Unmarshal(data, &cfg); err != nil {
 		return Config{}, fmt.Errorf("parse %s: %w", path, err)
 	}
@@ -157,6 +159,7 @@ func mergeConfig(dst *Config, src Config, allowManaged bool) error {
 					name,
 				)
 			}
+
 			service.ContainerName = src.Name + "-" + name
 			if src.Name == "" {
 				service.ContainerName = dst.Name + "-" + name
@@ -167,9 +170,8 @@ func mergeConfig(dst *Config, src Config, allowManaged bool) error {
 			service.Image = override.Image
 		}
 
-		if override.Port != nil {
-			port := *override.Port
-			service.Port = &port
+		if override.Ports != nil {
+			service.Ports = append([]string(nil), override.Ports...)
 		}
 
 		if override.Env != nil {
@@ -208,6 +210,7 @@ func mergeConfig(dst *Config, src Config, allowManaged bool) error {
 	if src.Name != "" {
 		dst.Name = src.Name
 	}
+
 	if src.ProjectDir != "" {
 		dst.ProjectDir = src.ProjectDir
 	}

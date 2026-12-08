@@ -842,12 +842,13 @@ func applePrepareService(
 		)
 	}
 
-	if service.Port != nil {
-		port, ok := composeContainerPort(name)
+	// Publish all configured ports.
+	for _, port := range service.Ports {
+		port = strings.TrimSpace(port)
 
-		if !ok {
+		if port == "" {
 			return nil, fmt.Errorf(
-				"cannot determine container port for service %q",
+				"service %q has an empty port mapping",
 				name,
 			)
 		}
@@ -855,11 +856,7 @@ func applePrepareService(
 		args = append(
 			args,
 			"--publish",
-			fmt.Sprintf(
-				"%d:%d",
-				*service.Port,
-				port,
-			),
+			port,
 		)
 	}
 

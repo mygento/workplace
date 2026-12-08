@@ -30,6 +30,10 @@ func TestRenderComposeFixtures(t *testing.T) {
 			dir:  "magento/override",
 		},
 		{
+			name: "magento_port",
+			dir:  "magento/port",
+		},
+		{
 			name: "magento_redis",
 			dir:  "magento/redis",
 		},

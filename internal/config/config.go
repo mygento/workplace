@@ -16,7 +16,7 @@ type Config struct {
 
 type Service struct {
 	Image         string            `yaml:"image,omitempty"`
-	Port          *int              `yaml:"port,omitempty"`
+	Ports         []string          `yaml:"ports,omitempty"`
 	Env           map[string]string `yaml:"env,omitempty"`
 	Volumes       []Volume          `yaml:"volumes,omitempty"`
 	DependsOn     []string          `yaml:"depends_on,omitempty"`
@@ -48,10 +48,6 @@ func (c *Config) HasService(name string) bool {
 
 func normalizeType(value string) string {
 	return strings.ToLower(strings.TrimSpace(value))
-}
-
-func intPtr(value int) *int {
-	return &value
 }
 
 var optionalServices = map[string]struct{}{
@@ -89,7 +85,7 @@ func serviceDefaults(projectType string, projectName string, name string) (Servi
 	case "nginx":
 		return Service{
 			Image: "ghcr.io/luckyraul/nginx:backports",
-			Port:  intPtr(8081),
+			Ports: []string{"8081:80"},
 			Env: map[string]string{
 				"NGINX_USER": "${USERID}",
 			},
@@ -113,7 +109,7 @@ func serviceDefaults(projectType string, projectName string, name string) (Servi
 	case "mysql":
 		return Service{
 			Image: "percona/percona-server:8.0",
-			Port:  intPtr(3306),
+			Ports: []string{"3306:3306"},
 			Env: map[string]string{
 				"MYSQL_DATABASE":      projectType,
 				"MYSQL_PASSWORD":      "mygento",
@@ -154,13 +150,12 @@ func serviceDefaults(projectType string, projectName string, name string) (Servi
 	case "varnish":
 		return Service{
 			Image: "varnish:stable",
-			Port:  intPtr(8081),
+			Ports: []string{"8082:6081"},
 		}, true
 
 	case "rabbitmq":
 		return Service{
 			Image: "rabbitmq:management",
-			Port:  intPtr(5672),
 			Volumes: []Volume{
 				{
 					Name:   "rabbitmq",
@@ -178,6 +173,7 @@ func serviceDefaults(projectType string, projectName string, name string) (Servi
 func loadDefaults(projectType string, projectName string) (Config, error) {
 	projectType = normalizeType(projectType)
 	services := make(map[string]Service)
+
 	loadCommonServices(projectType, projectName, services)
 
 	switch projectType {
@@ -185,12 +181,15 @@ func loadDefaults(projectType string, projectName string) (Config, error) {
 		service, _ := serviceDefaults(projectType, projectName, "elastic")
 		service.ContainerName = projectName + "-elastic"
 		services["elastic"] = service
+
 		services["php"].Env["CONFIG__DEFAULT__CATALOG__SEARCH__ENGINE"] = "opensearch"
 		services["php"].Env["CONFIG__DEFAULT__CATALOG__SEARCH__OPENSEARCH_SERVER_HOSTNAME"] = "elastic"
+
 		return Config{
 			Type:     projectType,
 			Services: services,
 		}, nil
+
 	case "symfony":
 		return Config{
 			Type:     projectType,
@@ -208,6 +207,7 @@ func loadDefaults(projectType string, projectName string) (Config, error) {
 func loadCommonServices(projectType string, projectName string, services map[string]Service) {
 	for _, name := range []string{"php", "nginx", "mysql"} {
 		service, _ := serviceDefaults(projectType, projectName, name)
+
 		if projectName != "" {
 			if name == "mysql" {
 				service.ContainerName = projectName + "-db"
@@ -215,6 +215,7 @@ func loadCommonServices(projectType string, projectName string, services map[str
 				service.ContainerName = projectName + "-" + name
 			}
 		}
+
 		services[name] = service
 	}
 }

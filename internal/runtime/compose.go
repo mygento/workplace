@@ -5,7 +5,6 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 
 	"github.com/mygento/workplace/internal/config"
@@ -48,25 +47,6 @@ func composeServiceName(name string) string {
 		return "elastic"
 	default:
 		return name
-	}
-}
-
-func composeContainerPort(name string) (int, bool) {
-	switch name {
-	case "nginx":
-		return 80, true
-	case "mysql":
-		return 3306, true
-	case "redis":
-		return 6379, true
-	case "elasticsearch":
-		return 9200, true
-	case "varnish":
-		return 80, true
-	case "rabbitmq":
-		return 5672, true
-	default:
-		return 0, false
 	}
 }
 
@@ -138,7 +118,7 @@ func renderCompose(cfg config.Config) ([]byte, error) {
 	}
 
 	// Stable ordering makes generated YAML easier to review.
-	sortStrings(serviceNames)
+	sort.Strings(serviceNames)
 
 	for _, name := range serviceNames {
 		service := cfg.Services[name]
@@ -160,6 +140,7 @@ func renderCompose(cfg config.Config) ([]byte, error) {
 		entry := composeService{
 			Image: service.Image,
 		}
+
 		if service.ContainerName != "" {
 			entry.ContainerName = service.ContainerName
 		}
@@ -172,7 +153,6 @@ func renderCompose(cfg config.Config) ([]byte, error) {
 			sort.Strings(keys)
 
 			entry.Environment = make([]quotedString, 0, len(service.Env))
-
 			for _, key := range keys {
 				entry.Environment = append(
 					entry.Environment,
@@ -181,21 +161,21 @@ func renderCompose(cfg config.Config) ([]byte, error) {
 			}
 		}
 
-		if service.Port != nil {
-			containerPort, ok := composeContainerPort(name)
-			if !ok {
+		// Pass port mappings directly to Docker Compose.
+		// Supports multiple ports, host IPs, protocols and ranges.
+		for _, port := range service.Ports {
+			port = strings.TrimSpace(port)
+			if port == "" {
 				return nil, fmt.Errorf(
-					"cannot determine container port for service %q",
+					"service %q has an empty port mapping",
 					name,
 				)
 			}
 
-			entry.Ports = []quotedString{
-				quotedString(
-					strconv.Itoa(*service.Port) + ":" +
-						strconv.Itoa(containerPort),
-				),
-			}
+			entry.Ports = append(
+				entry.Ports,
+				quotedString(port),
+			)
 		}
 
 		for _, dependency := range service.DependsOn {
@@ -205,6 +185,7 @@ func renderCompose(cfg config.Config) ([]byte, error) {
 			// is present in the generated Compose document.
 			if _, exists := cfg.Services[dependency]; !exists {
 				originalName := dependency
+
 				for configName := range cfg.Services {
 					if composeServiceName(configName) == dependency {
 						originalName = configName
@@ -271,12 +252,4 @@ func writeCompose(cfg config.Config, path string) error {
 	}
 
 	return nil
-}
-
-func sortStrings(values []string) {
-	for i := 1; i < len(values); i++ {
-		for j := i; j > 0 && values[j] < values[j-1]; j-- {
-			values[j], values[j-1] = values[j-1], values[j]
-		}
-	}
 }

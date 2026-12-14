@@ -297,9 +297,16 @@ func printResolvedConfig(out inspectionWriter, s *environment.Snapshot) error {
 		if err := printValue(out, "    Image", service.Image); err != nil {
 			return err
 		}
-		if service.Port != nil {
-			if err := writef(out, "    Port: %d\n", *service.Port); err != nil {
+
+		if len(service.Ports) > 0 {
+			if err := writeLine(out, "    Ports:"); err != nil {
 				return err
+			}
+
+			for _, port := range service.Ports {
+				if err := writef(out, "      - %s\n", port); err != nil {
+					return err
+				}
 			}
 		}
 

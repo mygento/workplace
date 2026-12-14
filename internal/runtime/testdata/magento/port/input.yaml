@@ -1,0 +1,5 @@
+name: demo-magento
+type: magento2
+services:
+  mysql:
+    ports: ['9999:3306']
